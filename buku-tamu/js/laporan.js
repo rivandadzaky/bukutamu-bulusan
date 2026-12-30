@@ -408,6 +408,7 @@
           title: `Laporan Buku Tamu Digital — Puskesmas Bulusan`,
           subtitle: `${cfg.title} · ${cfg.subtitle}`,
         });
+        await DB.logActivity('ekspor_laporan');
         U.toast(`${U.formatNumber(result.count)} data berhasil diekspor ke ${result.format.toUpperCase()}.`, 'success', 'Ekspor selesai');
       } catch (err) {
         U.toast(err.message || 'Ekspor gagal. Coba lagi.', 'error', 'Gagal mengekspor');

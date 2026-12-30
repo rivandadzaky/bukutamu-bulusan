@@ -55,6 +55,23 @@
     const toggle = document.getElementById('menuToggle');
     if (!sidebar || !toggle) return;
 
+    const nav = sidebar.querySelector('.side-nav');
+    const links = [
+      ['aktivitas.html', 'clock', 'Riwayat Aktivitas'],
+      ['aktivitas.html?mode=sampah', 'trash', 'Sampah'],
+      ['password.html', 'lock', 'Ubah Password'],
+    ];
+    for (const [href, icon, label] of links) {
+      const link = document.createElement('a');
+      link.href = href;
+      link.innerHTML = U.icon(icon, 18) + label;
+      if (link.href === location.href) {
+        link.className = 'is-active';
+        link.setAttribute('aria-current', 'page');
+      }
+      nav.append(link);
+    }
+
     const open = () => {
       sidebar.classList.add('is-open');
       if (backdrop) backdrop.classList.add('is-visible');
@@ -126,7 +143,9 @@
 
     if (hint) hint.hidden = !DB.isDemo;
     const fill = document.getElementById('demoFill');
-    if (fill) {
+    if (DB.demoPasswordChanged) {
+      hint.textContent = 'Gunakan password demo yang Anda buat atau pulihkan melalui Lupa password.';
+    } else if (fill) {
       fill.addEventListener('click', () => {
         emailInput.value = DB.demoAccount.email;
         passwordInput.value = DB.demoAccount.password;

@@ -15,6 +15,22 @@
   const DEMO_ROWS_KEY = 'bt_demo_rows_v1';
   const DEMO_SESSION_KEY = 'bt_demo_session_v1';
 
+  const DEMO_LOG_KEY = 'bt_demo_log_v1';
+  const DEMO_PASSWORD_KEY = 'bt_demo_password_v1';
+
+  async function demoHash(password, salt) {
+    if (!crypto.subtle) throw new Error('Gunakan HTTPS atau localhost untuk mengubah password demo.');
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, key, 256);
+    return Array.from(new Uint8Array(bits)).join(',');
+  }
+
+  async function checkDemoPassword(password) {
+    const stored = JSON.parse(localStorage.getItem(DEMO_PASSWORD_KEY) || 'null');
+    if (!stored) return password === DEMO_ACCOUNT.password;
+    return (await demoHash(password, new Uint8Array(stored.salt))) === stored.hash;
+  }
+
   const DEMO_ACCOUNT = {
     id: 'demo-admin-0001',
     email: 'admin@puskesmas.test',
@@ -161,6 +177,7 @@
   function demoFilter({ search = '', from = '', to = '' } = {}) {
     const q = String(search || '').trim().toLowerCase();
     return readDemoRows().filter((row) => {
+      if (row.deleted_at) return false;
       if (from && row.tanggal < from) return false;
       if (to && row.tanggal > to) return false;
       if (!q) return true;
@@ -194,7 +211,7 @@
   }
 
   function demoStats() {
-    const rows = readDemoRows();
+    const rows = demoFilter();
     const today = U.todayISO();
     const monthPrefix = today.slice(0, 7);
     const yearPrefix = today.slice(0, 4);
@@ -334,6 +351,88 @@
     isDemo: !HAS_SB,
     demoAccount: DEMO_ACCOUNT,
 
+    get demoPasswordChanged() {
+      return !HAS_SB && !!localStorage.getItem(DEMO_PASSWORD_KEY);
+    },
+
+    async requestPasswordReset(email) {
+      if (!HAS_SB) {
+        if (email.toLowerCase() !== DEMO_ACCOUNT.email) throw new Error('Masukkan email akun demo.');
+        localStorage.removeItem(DEMO_PASSWORD_KEY);
+        localStorage.removeItem(DEMO_SESSION_KEY);
+        await this.logActivity('reset');
+        return;
+      }
+      const redirectTo = new URL('password.html?mode=reset', location.href).href;
+      const { error } = await window.SB.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) throw new Error(friendly(error, 'Tautan belum terkirim. Tunggu beberapa menit lalu coba lagi.'));
+    },
+
+    async openRecovery(hash) {
+      const params = new URLSearchParams(hash.slice(1));
+      const access_token = params.get('access_token');
+      const refresh_token = params.get('refresh_token');
+      if (!HAS_SB || params.get('type') !== 'recovery' || !access_token || !refresh_token) return false;
+      const { error } = await window.SB.auth.setSession({ access_token, refresh_token });
+      if (error) return false;
+      const session = await this.getSession();
+      return session?.profile?.role === 'admin';
+    },
+
+    async changePassword(current, password, recovery = false) {
+      const session = await this.getSession();
+      if (session?.profile?.role !== 'admin') throw new Error('Sesi tidak valid. Silakan masuk kembali.');
+      if (password.length < 8) throw new Error('Gunakan minimal 8 karakter.');
+      if (!HAS_SB) {
+        if (recovery || !(await checkDemoPassword(current))) throw new Error('Password saat ini salah.');
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const hash = await demoHash(password, salt);
+        localStorage.setItem(DEMO_PASSWORD_KEY, JSON.stringify({ salt: Array.from(salt), hash }));
+      } else {
+        if (!recovery) {
+          const { data, error } = await window.SB.auth.signInWithPassword({
+            email: session.user.email, password: current,
+          });
+          if (error || data.user.id !== session.user.id) throw new Error(friendly(error, 'Gagal memeriksa password saat ini.'));
+        }
+        const { error } = await window.SB.auth.updateUser({ password });
+        if (error) throw new Error(friendly(error, 'Password gagal diubah. Gunakan password baru yang lebih kuat atau perbarui sesi Anda.'));
+      }
+      await this.logActivity(recovery ? 'reset' : 'password');
+    },
+
+    // Kegagalan log UI tidak boleh mengulang operasi yang sudah berhasil.
+    async logActivity(aksi, tamu_id = null) {
+      try {
+        if (HAS_SB) {
+          const { error } = await window.SB.rpc('catat_aktivitas', { p_aksi: aksi });
+          if (error) throw error;
+        } else {
+          const rows = JSON.parse(localStorage.getItem(DEMO_LOG_KEY) || '[]');
+          rows.unshift({ aksi, tamu_id, admin_nama: DEMO_ACCOUNT.nama, waktu: new Date().toISOString() });
+          localStorage.setItem(DEMO_LOG_KEY, JSON.stringify(rows.slice(0, 500)));
+        }
+      } catch {
+        U.toast('Aktivitas tidak dapat dicatat. Periksa penyimpanan atau konfigurasi database.', 'error');
+      }
+    },
+
+    async adminRecords(trash, page, size) {
+      const start = (page - 1) * size;
+      if (!HAS_SB) {
+        const rows = trash
+          ? readDemoRows().filter(row => row.deleted_at).sort((a, b) => b.deleted_at.localeCompare(a.deleted_at))
+          : JSON.parse(localStorage.getItem(DEMO_LOG_KEY) || '[]');
+        return { rows: rows.slice(start, start + size), total: rows.length };
+      }
+      const query = trash
+        ? window.SB.rpc('daftar_sampah', {}, { count: 'exact' }).order('deleted_at', { ascending: false }).order('id')
+        : window.SB.from('aktivitas_admin').select('*', { count: 'exact' }).order('id', { ascending: false });
+      const { data, count, error } = await query.range(start, start + size - 1);
+      if (error) throw new Error(friendly(error, 'Gagal memuat data. Pastikan pembaruan policies.sql sudah dijalankan.'));
+      return { rows: data, total: count };
+    },
+
     async getSession() {
       if (!HAS_SB) {
         try {
@@ -362,9 +461,10 @@
 
       if (!HAS_SB) {
         await new Promise((resolve) => setTimeout(resolve, 450));
-        const cocok = cleanEmail.toLowerCase() === DEMO_ACCOUNT.email && password === DEMO_ACCOUNT.password;
+        const cocok = cleanEmail.toLowerCase() === DEMO_ACCOUNT.email && await checkDemoPassword(password);
         if (!cocok) throw new Error('Email atau password salah. Gunakan akun demo yang tersedia.');
         localStorage.setItem(DEMO_SESSION_KEY, JSON.stringify({ email: DEMO_ACCOUNT.email, nama: DEMO_ACCOUNT.nama }));
+        await this.logActivity('masuk');
         return {
           user: { id: DEMO_ACCOUNT.id, email: DEMO_ACCOUNT.email },
           profile: { nama: DEMO_ACCOUNT.nama, role: 'admin' },
@@ -379,10 +479,12 @@
         await window.SB.auth.signOut();
         throw new Error('Akun ini tidak memiliki akses admin. Hubungi administrator.');
       }
+      await this.logActivity('masuk');
       return { user: data.user, profile };
     },
 
     async signOut() {
+      await this.logActivity('keluar');
       if (!HAS_SB) {
         localStorage.removeItem(DEMO_SESSION_KEY);
         return;
@@ -412,6 +514,7 @@
         };
         rows.push(row);
         writeDemoRows(rows);
+        if (await this.getSession()) await this.logActivity('tambah', row.id);
         return row;
       }
 
@@ -452,10 +555,11 @@
       if (!HAS_SB) {
         await new Promise((resolve) => setTimeout(resolve, 300));
         const rows = readDemoRows();
-        const index = rows.findIndex((row) => row.id === id);
+        const index = rows.findIndex((row) => row.id === id && !row.deleted_at);
         if (index === -1) throw new Error('Data tidak ditemukan. Mungkin sudah dihapus.');
         rows[index] = { ...rows[index], ...data, updated_at: new Date().toISOString() };
         writeDemoRows(rows);
+        await this.logActivity('edit', id);
         return rows[index];
       }
 
@@ -470,19 +574,22 @@
       return updated;
     },
 
-    async deleteTamu(id) {
+    async setDeleted(id, deleted) {
       if (!HAS_SB) {
-        await new Promise((resolve) => setTimeout(resolve, 250));
         const rows = readDemoRows();
-        const next = rows.filter((row) => row.id !== id);
-        if (next.length === rows.length) throw new Error('Data tidak ditemukan. Mungkin sudah dihapus.');
-        writeDemoRows(next);
-        return true;
+        const row = rows.find(item => item.id === id);
+        if (!row || Boolean(row.deleted_at) === deleted) throw new Error('Status data sudah berubah.');
+        row.deleted_at = deleted ? new Date().toISOString() : null;
+        writeDemoRows(rows);
+        await this.logActivity(deleted ? 'hapus' : 'pulihkan', id);
+        return;
       }
-      const { error } = await window.SB.from('buku_tamu').delete().eq('id', id);
-      if (error) throw new Error(friendly(error, 'Data gagal dihapus.'));
-      return true;
+      const { error } = await window.SB.rpc('ubah_status_tamu', { p_id: id, p_hapus: deleted });
+      if (error) throw new Error(friendly(error, 'Status gagal diubah. Muat ulang data dan periksa konfigurasi database.'));
     },
+
+    deleteTamu(id) { return this.setDeleted(id, true); },
+    restoreTamu(id) { return this.setDeleted(id, false); },
 
     async getStats() {
       if (!HAS_SB) return demoStats();
@@ -525,8 +632,7 @@
 
     async getRecent(limit = 5) {
       if (!HAS_SB) {
-        return readDemoRows()
-          .slice()
+        return demoFilter()
           .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
           .slice(0, limit);
       }

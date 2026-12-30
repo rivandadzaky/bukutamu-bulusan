@@ -143,6 +143,12 @@ $$;
 -- Jalankan setelah supabase/schema.sql
 -- ============================================================================
 
+begin;
+
+alter table public.buku_tamu add column if not exists deleted_at timestamptz;
+create index if not exists idx_tamu_sampah on public.buku_tamu (deleted_at desc, id)
+  where deleted_at is not null;
+
 alter table public.buku_tamu enable row level security;
 alter table public.profiles enable row level security;
 
@@ -174,8 +180,8 @@ grant execute on function public.is_admin() to anon, authenticated;
 revoke all on public.buku_tamu from anon, authenticated;
 
 grant usage on schema public to anon, authenticated;
-grant insert on public.buku_tamu to anon, authenticated;
-grant select, update, delete on public.buku_tamu to authenticated;
+grant insert (tanggal, nama, asal_instansi, tujuan) on public.buku_tamu to anon, authenticated;
+grant select, update (tanggal, nama, asal_instansi, tujuan) on public.buku_tamu to authenticated;
 grant select on public.profiles to authenticated;
 
 grant execute on function public.kunjungan_harian(date, date) to authenticated;
@@ -188,37 +194,31 @@ revoke all on function public.kunjungan_bulanan(int) from public, anon;
 -- ----------------------------------------------------------------------------
 -- Policy buku_tamu
 -- Tamu (anon): hanya boleh INSERT, tidak boleh membaca data siapa pun.
--- Admin      : boleh SELECT, UPDATE, DELETE.
+-- Admin      : baca dan edit data aktif, hapus dan pulihkan melalui RPC.
 -- ----------------------------------------------------------------------------
 drop policy if exists "buku_tamu_insert_publik" on public.buku_tamu;
 create policy "buku_tamu_insert_publik"
   on public.buku_tamu
   for insert
   to anon, authenticated
-  with check (true);
+  with check (deleted_at is null);
 
 drop policy if exists "buku_tamu_select_admin" on public.buku_tamu;
 create policy "buku_tamu_select_admin"
   on public.buku_tamu
   for select
   to authenticated
-  using (public.is_admin());
+  using (public.is_admin() and deleted_at is null);
 
 drop policy if exists "buku_tamu_update_admin" on public.buku_tamu;
 create policy "buku_tamu_update_admin"
   on public.buku_tamu
   for update
   to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
+  using (public.is_admin() and deleted_at is null)
+  with check (public.is_admin() and deleted_at is null);
 
 drop policy if exists "buku_tamu_delete_admin" on public.buku_tamu;
-create policy "buku_tamu_delete_admin"
-  on public.buku_tamu
-  for delete
-  to authenticated
-  using (public.is_admin());
-
 -- ----------------------------------------------------------------------------
 -- Policy profiles
 -- Setiap user hanya dapat membaca profilnya sendiri.
@@ -240,6 +240,94 @@ create policy "profiles_select_own"
 -- 4. Jangan pernah memakai service_role key di frontend.
 -- ----------------------------------------------------------------------------
 
+-- Sampah hanya dapat dibaca lewat RPC. RLS menyembunyikannya dari semua
+-- kueri biasa, termasuk agregasi grafik yang berjalan sebagai pemanggil.
+create or replace function public.daftar_sampah()
+returns setof public.buku_tamu
+language sql stable security definer set search_path = ''
+as $$
+  select * from public.buku_tamu
+  where public.is_admin() and deleted_at is not null
+  order by deleted_at desc, id;
+$$;
+
+create or replace function public.ubah_status_tamu(p_id uuid, p_hapus boolean)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise insufficient_privilege;
+  end if;
+  update public.buku_tamu
+  set deleted_at = case when p_hapus then now() else null end
+  where id = p_id and (deleted_at is null) = p_hapus;
+  if not found then
+    raise exception 'Status data sudah berubah atau data tidak ditemukan.';
+  end if;
+end;
+$$;
+
+-- Simpan identitas admin dan ID kunjungan tanpa menyalin isi formulir.
+create table if not exists public.aktivitas_admin (
+  id bigint generated always as identity primary key,
+  waktu timestamptz not null default now(),
+  admin_id uuid not null,
+  admin_nama text not null,
+  aksi text not null,
+  tamu_id uuid
+);
+alter table public.aktivitas_admin enable row level security;
+revoke all on public.aktivitas_admin from public, anon, authenticated;
+grant select on public.aktivitas_admin to authenticated;
+drop policy if exists "aktivitas_select_admin" on public.aktivitas_admin;
+create policy "aktivitas_select_admin" on public.aktivitas_admin
+  for select to authenticated using (public.is_admin());
+
+-- Perubahan data tercatat dalam transaksi yang sama, termasuk lewat API.
+create or replace function public.log_perubahan_tamu()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  tindakan text;
+begin
+  if not public.is_admin() then return new; end if;
+  tindakan := case
+    when tg_op = 'INSERT' then 'tambah'
+    when old.deleted_at is null and new.deleted_at is not null then 'hapus'
+    when old.deleted_at is not null and new.deleted_at is null then 'pulihkan'
+    else 'edit' end;
+  insert into public.aktivitas_admin (admin_id, admin_nama, aksi, tamu_id)
+    select id, nama, tindakan, new.id from public.profiles where id = auth.uid();
+  return new;
+end;
+$$;
+drop trigger if exists log_perubahan_tamu on public.buku_tamu;
+create trigger log_perubahan_tamu after insert or update on public.buku_tamu
+  for each row execute function public.log_perubahan_tamu();
+
+-- Peristiwa antarmuka dilaporkan aplikasi. Identitas selalu dari sesi.
+create or replace function public.catat_aktivitas(p_aksi text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() or p_aksi not in
+    ('masuk','keluar','password','reset','ekspor_tamu','ekspor_laporan') then
+    raise insufficient_privilege;
+  end if;
+  insert into public.aktivitas_admin (admin_id, admin_nama, aksi)
+    select id, nama, p_aksi from public.profiles where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.daftar_sampah(), public.ubah_status_tamu(uuid, boolean),
+  public.catat_aktivitas(text), public.log_perubahan_tamu() from public, anon, authenticated;
+grant execute on function public.daftar_sampah(), public.ubah_status_tamu(uuid, boolean),
+  public.catat_aktivitas(text) to authenticated;
+
+commit;
 
 -- ===== BAGIAN 3: SEED (OPSIONAL) =====
 -- ============================================================================

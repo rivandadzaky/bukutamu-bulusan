@@ -361,7 +361,7 @@
         try {
           await DB.deleteTamu(id);
           closeModal(els.deleteModal);
-          U.toast('Data tamu telah dihapus dari database.', 'success', 'Data dihapus');
+          U.toast('Data dipindahkan ke Sampah dan dapat dipulihkan.', 'success', 'Data dihapus');
           if (state.rows.length === 1 && state.page > 1) state.page -= 1;
           loadData();
         } catch (err) {
@@ -406,6 +406,7 @@
           title: 'Laporan Buku Tamu Digital — Puskesmas Bulusan',
           subtitle: parts.join(' · ') || 'Seluruh data buku tamu',
         });
+        await DB.logActivity('ekspor_tamu');
         U.toast(`${U.formatNumber(result.count)} data berhasil diekspor ke ${result.format.toUpperCase()}.`, 'success', 'Ekspor selesai');
       } catch (err) {
         U.toast(err.message || 'Ekspor gagal. Coba lagi.', 'error', 'Gagal mengekspor');

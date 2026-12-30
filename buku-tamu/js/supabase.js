@@ -8,10 +8,13 @@
   const looksValid = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url) && key.length > 30;
 
   if (looksValid && window.supabase && typeof window.supabase.createClient === 'function') {
+    // Jangan gunakan atau timpa sesi admin di tab lain saat membuka tautan email.
+    const recovery = document.body.dataset.page === 'password' &&
+      new URLSearchParams(location.search).get('mode') === 'reset';
     window.SB = window.supabase.createClient(url, key, {
       auth: {
-        persistSession: true,
-        autoRefreshToken: true,
+        persistSession: !recovery,
+        autoRefreshToken: !recovery,
         detectSessionInUrl: false,
       },
     });

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aktivitas Admin — Puskesmas Bulusan</title>
+  <meta name="description" content="Riwayat aktivitas admin dan pemulihan kunjungan Puskesmas Bulusan." />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="assets/logo.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/admin.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+</head>
+<body class="admin-page is-auth-pending" data-page="aktivitas" data-protected="true">
+  <div class="boot-screen" id="bootScreen">
+    <div>
+      <span class="spinner" aria-hidden="true"></span>
+      <p>Memeriksa sesi login...</p>
+    </div>
+  </div>
+
+  <div class="boot-error" id="bootError" hidden>
+    <div class="card">
+      <div class="empty-icon" style="margin: 0 auto 14px;">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+      </div>
+      <h2>Tidak dapat memuat aplikasi</h2>
+      <p data-boot-message>Periksa koneksi internet Anda lalu muat ulang halaman.</p>
+      <button class="btn btn-primary" type="button" onclick="location.reload()">Muat Ulang</button>
+    </div>
+  </div>
+
+  <div class="admin-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="assets/logo.png" alt="" width="40" height="40" />
+        </span>
+        <div>
+          <strong>Buku Tamu Digital</strong>
+          <small>Puskesmas Bulusan</small>
+        </div>
+      </div>
+
+      <div class="side-label">Menu Utama</div>
+      <nav class="side-nav" aria-label="Navigasi utama">
+        <a href="dashboard.html">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg>
+          Dashboard
+        </a>
+        <a href="tamu.html">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+          Buku Tamu
+        </a>
+        <a href="laporan.html">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+          Laporan
+        </a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="sidebar-user">
+          <span class="avatar" data-user-initial aria-hidden="true">A</span>
+          <div>
+            <strong data-user-name>Administrator</strong>
+            <small data-user-email>admin</small>
+          </div>
+        </div>
+        <a class="side-link" href="index.html" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/></svg>
+          Buka halaman tamu
+        </a>
+        <button class="side-link danger" type="button" id="logoutBtn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+          Logout
+        </button>
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <button class="menu-toggle" type="button" id="menuToggle" aria-label="Buka menu navigasi">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="topbar-title">
+          <h1>Administrasi</h1>
+          <p>Buku Tamu Digital</p>
+        </div>
+        <div class="topbar-right">
+          <span class="demo-chip" data-demo-badge hidden>● Mode Demo</span>
+          <span class="avatar" data-user-initial aria-hidden="true">A</span>
+        </div>
+      </header>
+
+      <main class="page">
+        <section class="panel" aria-labelledby="recordsTitle">
+          <div class="panel-head">
+            <div>
+              <h2 id="recordsTitle"></h2>
+              <p id="recordsInfo"></p>
+            </div>
+            <button class="btn btn-outline btn-sm" id="reload">Muat ulang</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table records-table">
+              <thead><tr id="recordsHead"></tr></thead>
+              <tbody id="recordsBody"></tbody>
+            </table>
+          </div>
+          <div class="table-foot">
+            <span class="table-meta" id="recordsStatus" role="status"></span>
+            <div class="table-foot-right">
+              <button class="btn btn-outline btn-sm" id="prev">Sebelumnya</button>
+              <button class="btn btn-outline btn-sm" id="next">Berikutnya</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="js/config.js" defer></script>
+  <script src="js/utils.js" defer></script>
+  <script src="js/supabase.js" defer></script>
+  <script src="js/db.js" defer></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/aktivitas.js" defer></script>
+</body>
+</html>
