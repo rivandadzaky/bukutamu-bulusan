@@ -142,6 +142,31 @@
 }
 
 @media (max-width: 640px) {
+  .visitor-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .staff-entry {
+    font-size: 13px;
+  }
+
+  .brand-text strong {
+    white-space: normal;
+  }
+
+  #purposeOptions button {
+    flex: 1 1 auto;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+
+  .origin-heading {
+    column-gap: 6px;
+  }
+
+  .individual {
+    font-size: 13px;
+  }
   .container {
     width: calc(100% - 32px);
   }
@@ -309,6 +334,29 @@
     padding: 16px 16px 4px;
   }
 
+  .period-bar {
+    padding: 16px 16px 0;
+    gap: 16px;
+  }
+
+  .period-bar .quick-options {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .period-bar button {
+    padding: 6px 10px;
+    flex: 1 1 auto;
+    font-size: 13px;
+  }
+
+  .chart-hint { margin-inline: 16px; }
+  #chartBreakdown { padding-inline: 16px; }
+  #chartBreakdown a { font-size: 14px; }
+  .chart-tools { gap: 6px; }
+  .chart-tools .btn { padding-inline: 12px; }
+  .chart-tools .chip-select { padding-left: 12px; }
+
   .chart-foot {
     gap: 12px 18px;
     padding: 2px 16px 16px;
@@ -460,6 +508,20 @@
   .stat-grid-3 {
     grid-template-columns: 1fr;
   }
+
+  [data-page="dashboard"] .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  a.stat-card {
+    padding: 16px;
+    min-height: 0;
+  }
+
+  a.stat-card .stat-icon { display: none; }
+  a.stat-card .stat-value { overflow-wrap: anywhere; }
+  a.stat-card .stat-label { font-size: 14px; }
 
   .stat-icon,
   .stat-icon-users,

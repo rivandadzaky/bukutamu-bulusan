@@ -229,7 +229,9 @@
       try {
         const session = await DB.signIn(email, password);
         const next = params.get('next');
-        const target = next && /^[a-z0-9-]+\.html$/i.test(next) ? next : 'dashboard.html';
+        const visitFilter = /^tamu\.html\?(?:periode=(?:hari|pekan|bulan|tahun)|(?:dari|sampai)=\d{4}-\d{2}-\d{2}(?:&sampai=\d{4}-\d{2}-\d{2})?)$/;
+        const target = next && (/^[a-z0-9-]+\.html$/i.test(next) || visitFilter.test(next))
+          ? next : 'dashboard.html';
         U.toast(`Selamat datang, ${session.profile.nama}.`, 'success', 'Login berhasil');
         setTimeout(() => location.replace(target), 350);
       } catch (err) {

@@ -4,6 +4,7 @@
 
   const U = window.Utils;
   let chart = null;
+  let chartRequest = 0;
 
   function animateNumber(el, value) {
     if (!el) return;
@@ -49,8 +50,32 @@
       animateNumber(document.getElementById('statYear'), stats.year);
       animateNumber(document.getElementById('statTotal'), stats.total);
     } catch (err) {
+      document.querySelectorAll('.stat-value').forEach(el => { el.textContent = 'N/A'; });
       U.toast(err.message || 'Statistik gagal dimuat.', 'error', 'Gagal memuat statistik');
     }
+  }
+
+  function setBreakdown(open) {
+    const button = document.getElementById('showBreakdown');
+    button.setAttribute('aria-expanded', String(open));
+    button.textContent = open ? 'Grafik' : 'Rincian';
+    document.getElementById('chartBreakdown').hidden = !open;
+    document.getElementById('chartPlot').hidden = open;
+    document.getElementById('chartHint').hidden = open;
+    if (!open) chart?.resize();
+  }
+
+  function renderBreakdown(points) {
+    const links = points.map(point => {
+      const link = document.createElement('a');
+      link.href = point.href;
+      link.textContent = point.full;
+      const total = document.createElement('strong');
+      total.textContent = U.formatNumber(point.value) + ' kunjungan';
+      link.append(total);
+      return link;
+    });
+    document.getElementById('chartBreakdown').replaceChildren(...links);
   }
 
   async function loadChart(period) {
@@ -58,6 +83,15 @@
     const sub = document.getElementById('chartSub');
     const summary = document.getElementById('chartSummary');
     if (!canvas) return;
+    const request = ++chartRequest;
+    const toggle = document.getElementById('showBreakdown');
+    const showList = toggle.getAttribute('aria-expanded') === 'true';
+    toggle.disabled = true;
+    chart?.destroy();
+    chart = null;
+    summary.replaceChildren();
+    document.getElementById('chartBreakdown').replaceChildren();
+    document.getElementById('chartHint').hidden = true;
     if (sub) sub.textContent = 'Memuat data...';
 
     const range = rangeFor(period);
@@ -65,11 +99,15 @@
       let points;
       if (range.mode === 'month') {
         const monthly = await DB.countByMonth(range.year);
-        points = monthly.map((row) => ({
-          label: U.monthLabelShort(row.bulan - 1),
-          value: row.jumlah,
-          full: U.monthLabel(row.bulan - 1),
-        }));
+        points = monthly.map(row => {
+          const start = range.year + '-' + U.pad(row.bulan) + '-01';
+          return {
+            label: U.monthLabelShort(row.bulan - 1),
+            value: row.jumlah,
+            full: U.monthLabel(row.bulan - 1) + ' ' + range.year,
+            href: 'tamu.html?dari=' + start + '&sampai=' + U.endOfMonth(start),
+          };
+        });
       } else {
         const daily = await DB.countByDay(range.start, range.end);
         points = daily.map((row) => {
@@ -81,10 +119,12 @@
               : String(d.getDate()),
             value: row.jumlah,
             full: U.formatDate(row.tanggal, 'full'),
+            href: 'tamu.html?dari=' + row.tanggal + '&sampai=' + row.tanggal,
           };
         });
       }
 
+      if (request !== chartRequest) return;
       if (sub) sub.textContent = `${periodLabel(period, range)} · ${U.formatDate(range.start)} – ${U.formatDate(range.end)}`;
 
       const values = points.map((p) => p.value);
@@ -102,16 +142,19 @@
           <span class="chart-kpi"><strong>${maxPoint ? U.formatNumber(maxValue) : '0'}</strong> tertinggi${maxPoint ? ` · ${U.escapeHtml(maxPoint.full)}` : ''}</span>`;
       }
 
+      renderBreakdown(points);
+      toggle.hidden = !window.Chart;
+      setBreakdown(showList || !window.Chart);
       if (!window.Chart) {
-        canvas.parentElement.innerHTML = '<div class="empty"><p>Grafik tidak dapat dimuat karena library Chart.js tidak tersedia.</p></div>';
+        sub.textContent += ' · Grafik tidak tersedia. Pilih periode di bawah.';
         return;
       }
 
-      if (chart) chart.destroy();
+      toggle.disabled = false;
       const ctx = canvas.getContext('2d');
 
       Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', system-ui, sans-serif";
-      Chart.defaults.color = '#7a7a7a';
+      Chart.defaults.color = '#606066';
 
       chart = new Chart(ctx, {
         type: 'bar',
@@ -128,6 +171,12 @@
           }],
         },
         options: {
+          onHover(event, items) {
+            canvas.style.cursor = items.length ? 'pointer' : 'default';
+          },
+          onClick(event, items) {
+            if (items.length) location.assign(points[items[0].index].href);
+          },
           responsive: true,
           maintainAspectRatio: false,
           animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 300 },
@@ -163,6 +212,7 @@
         },
       });
     } catch (err) {
+      if (request !== chartRequest) return;
       if (summary) summary.textContent = '';
       if (sub) sub.textContent = 'Grafik gagal dimuat.';
       U.toast(err.message || 'Grafik gagal dimuat.', 'error', 'Gagal memuat grafik');
@@ -207,6 +257,8 @@
     if (todayLabel) todayLabel.textContent = U.formatDate(today, 'full');
 
     const periodSelect = document.getElementById('chartPeriod');
+    const toggle = document.getElementById('showBreakdown');
+    toggle.addEventListener('click', () => setBreakdown(toggle.getAttribute('aria-expanded') !== 'true'));
     if (periodSelect) {
       periodSelect.value = '7d';
       periodSelect.addEventListener('change', () => loadChart(periodSelect.value));

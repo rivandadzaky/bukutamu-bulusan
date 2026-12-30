@@ -101,7 +101,7 @@
         <div class="page-head">
           <div>
             <h2>Data Buku Tamu</h2>
-            <p>Semua kunjungan yang tercatat di Puskesmas Bulusan.</p>
+            <p>Temukan kunjungan berdasarkan waktu, nama, instansi, atau tujuan.</p>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary btn-sm" type="button" id="exportBtn">
@@ -112,6 +112,16 @@
         </div>
 
         <section class="panel">
+          <div class="period-bar">
+            <div id="quickDates" class="quick-options" role="group" aria-label="Filter waktu kunjungan">
+              <button type="button" data-period="semua" aria-pressed="true">Semua</button>
+              <button type="button" data-period="hari" aria-pressed="false">Hari ini</button>
+              <button type="button" data-period="pekan" aria-pressed="false">7 hari terakhir</button>
+              <button type="button" data-period="bulan" aria-pressed="false">Bulan ini</button>
+              <button type="button" data-period="tahun" aria-pressed="false">Tahun ini</button>
+            </div>
+            <span id="resultCount" role="status">Memuat data…</span>
+          </div>
           <div class="filters">
             <div class="search-field">
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>

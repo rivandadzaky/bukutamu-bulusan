@@ -11,7 +11,7 @@
     pageSize: 10,
     total: 0,
     rows: [],
-    loading: false,
+    requestId: 0,
   };
 
   let els = {};
@@ -19,6 +19,8 @@
   function cacheElements() {
     els = {
       search: document.getElementById('tamuSearch'),
+      resultCount: document.getElementById('resultCount'),
+      quickDates: document.querySelectorAll('#quickDates button'),
       from: document.getElementById('filterFrom'),
       to: document.getElementById('filterTo'),
       reset: document.getElementById('resetFilter'),
@@ -166,12 +168,25 @@
   }
 
   async function loadData() {
-    if (state.loading) return;
+    const request = ++state.requestId;
+    state.total = 0;
+    state.rows = [];
+    state.search = els.search.value.trim();
+    updatePeriod();
     if (state.from && state.to && state.from > state.to) {
-      U.toast('Tanggal mulai tidak boleh melebihi tanggal akhir.', 'error', 'Filter tidak valid');
+      els.resultCount.textContent = 'Periksa tanggal';
+      els.exportBtn.disabled = true;
+      els.tableWrap.hidden = true;
+      els.empty.hidden = false;
+      els.empty.querySelector('h3').textContent = 'Rentang tanggal tidak valid';
+      els.empty.querySelector('p').textContent = 'Pilih tanggal akhir yang sama atau setelah tanggal awal.';
+      els.dataInfo.textContent = '';
+      els.pagination.hidden = true;
       return;
     }
-    state.loading = true;
+    els.resultCount.textContent = 'Memuat data…';
+    els.exportBtn.disabled = true;
+    els.dataInfo.textContent = '';
     showTableLoading();
     try {
       const result = await DB.listTamu({
@@ -181,24 +196,26 @@
         page: state.page,
         pageSize: state.pageSize,
       });
+      if (request !== state.requestId) return;
       state.rows = result.rows;
       state.total = result.total;
+      els.resultCount.textContent = U.formatNumber(state.total) + ' kunjungan';
+      if (!els.exportBtn.classList.contains('is-loading')) els.exportBtn.disabled = !state.total;
 
       if (state.rows.length === 0 && state.page > 1) {
         state.page = Math.max(1, Math.ceil(result.total / state.pageSize));
-        state.loading = false;
         return loadData();
       }
       renderRows();
     } catch (err) {
+      if (request !== state.requestId) return;
+      els.resultCount.textContent = 'Data tidak tersedia';
       els.tbody.innerHTML = '';
       els.tableWrap.hidden = true;
       els.empty.hidden = false;
       els.empty.querySelector('h3').textContent = 'Gagal memuat data';
       els.empty.querySelector('p').textContent = err.message || 'Terjadi kesalahan saat memuat data.';
       U.toast(err.message || 'Gagal memuat data.', 'error', 'Gagal memuat data');
-    } finally {
-      state.loading = false;
     }
   }
 
@@ -243,7 +260,58 @@
     return !message;
   }
 
+  function periods() {
+    const today = U.todayISO();
+    const year = today.slice(0, 4);
+    return {
+      semua: ['', ''],
+      hari: [today, today],
+      pekan: [U.addDays(today, -6), today],
+      bulan: [U.startOfMonth(today), U.endOfMonth(today)],
+      tahun: [year + '-01-01', year + '-12-31'],
+    };
+  }
+
+  function updatePeriod() {
+    const ranges = periods();
+    const params = new URLSearchParams();
+    let active;
+    els.quickDates.forEach(button => {
+      const key = button.dataset.period;
+      const [from, to] = ranges[key];
+      const selected = from === state.from && to === state.to;
+      if (selected) active = key;
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    if (active && active !== 'semua') params.set('periode', active);
+    if (!active) {
+      if (state.from) params.set('dari', state.from);
+      if (state.to) params.set('sampai', state.to);
+    }
+    const query = params.toString();
+    if (location.search.slice(1) !== query) {
+      history.replaceState(null, '', location.pathname + (query ? '?' + query : ''));
+    }
+  }
+
+  function applyRange(from, to) {
+    els.from.value = from;
+    els.to.value = to;
+    state.from = els.from.value;
+    state.to = els.to.value;
+    state.page = 1;
+  }
+
   function initFilters() {
+    const params = new URLSearchParams(location.search);
+    const preset = params.get('periode');
+    const ranges = periods();
+    if (Object.hasOwn(ranges, preset)) applyRange(...ranges[preset]);
+    else applyRange(params.get('dari') || '', params.get('sampai') || '');
+    els.quickDates.forEach(button => button.addEventListener('click', () => {
+      applyRange(...periods()[button.dataset.period]);
+      loadData();
+    }));
     if (els.search) {
       els.search.addEventListener('input', U.debounce(() => {
         state.search = els.search.value.trim();
@@ -267,13 +335,8 @@
     }
     if (els.reset) {
       els.reset.addEventListener('click', () => {
-        state.search = '';
-        state.from = '';
-        state.to = '';
-        state.page = 1;
+        applyRange('', '');
         if (els.search) els.search.value = '';
-        if (els.from) els.from.value = '';
-        if (els.to) els.to.value = '';
         loadData();
       });
     }
@@ -401,17 +464,14 @@
     els.exportBtn.addEventListener('click', async () => {
       U.setButtonLoading(els.exportBtn, true, 'Menyiapkan...');
       try {
-        const rows = await DB.listAll({
-          search: state.search,
-          from: state.from,
-          to: state.to,
-          order: 'asc',
-        });
+        const { from, to } = state;
+        const search = els.search.value.trim();
+        const rows = await DB.listAll({ search, from, to, order: 'asc' });
         const parts = [];
-        if (state.from || state.to) {
-          parts.push(`Periode ${state.from ? U.formatDate(state.from) : 'awal'} – ${state.to ? U.formatDate(state.to) : 'akhir'}`);
+        if (from || to) {
+          parts.push(`Periode ${from ? U.formatDate(from) : 'awal'} – ${to ? U.formatDate(to) : 'akhir'}`);
         }
-        if (state.search) parts.push(`Pencarian: "${state.search}"`);
+        if (search) parts.push(`Pencarian: "${search}"`);
         const result = await Export.exportRows({
           rows,
           filename: `Laporan_Buku_Tamu_${U.todayISO()}.xlsx`,
@@ -424,6 +484,7 @@
         U.toast(err.message || 'Ekspor gagal. Coba lagi.', 'error', 'Gagal mengekspor');
       } finally {
         U.setButtonLoading(els.exportBtn, false);
+        els.exportBtn.disabled = !state.total;
       }
     });
   }

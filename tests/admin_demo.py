@@ -13,6 +13,83 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+def check_guest_form(page):
+    page.goto('/')
+    assert page.evaluate('DB.isDemo')
+    expect(page.locator('#progressLabel')).to_have_text('1 dari 4 lengkap')
+    page.locator('.info-details summary').press('Enter')
+    hours = page.locator('.schedule-list .current-day dd')
+    expect(hours).to_be_visible()
+    expect(page.locator('#scheduleHours')).to_contain_text(hours.inner_text())
+    page.locator('.visit-guide summary').press('Space')
+    expect(page.locator('.visit-guide ol')).to_be_visible()
+    page.fill('#nama', 'Tamu Uji')
+    page.fill('#asal_instansi', 'Instansi Uji')
+    page.check('#individual')
+    expect(page.locator('#asal_instansi')).to_have_value('Perorangan')
+    expect(page.locator('#asal_instansi')).not_to_be_editable()
+    page.uncheck('#individual')
+    expect(page.locator('#asal_instansi')).to_have_value('Instansi Uji')
+    page.check('#individual')
+    choice = page.locator('#purposeOptions button').first
+    choice.click()
+    expect(page.locator('#tujuan')).to_have_value(choice.inner_text())
+    expect(choice).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('#progressLabel')).to_have_text('Data lengkap')
+    page.fill('#tujuan', 'Kunjungan uji')
+    expect(choice).to_have_attribute('aria-pressed', 'false')
+    page.click('#submitBtn')
+    expect(page.locator('#successDetails')).to_contain_text('Kunjungan uji')
+    page.click('#fillAgain')
+    expect(page.locator('#progressLabel')).to_have_text('1 dari 4 lengkap')
+    expect(page.locator('#asal_instansi')).to_be_editable()
+    expect(page.locator('#asal_instansi')).to_have_value('')
+
+
+def check_visit_filters(page):
+    page.click('a[href="dashboard.html"]')
+    # Dengan CDN diblokir, rincian tetap bisa dibuka lewat keyboard.
+    links = page.locator('#chartBreakdown a')
+    expect(links).to_have_count(7)
+    expect(links.last).to_be_visible()
+    count = page.locator('#statToday').inner_text() + ' kunjungan'
+    expect(links.last.locator('strong')).to_have_text(count)
+    links.last.press('Enter')
+    expect(page.locator('#resultCount')).to_have_text(count)
+    today = page.evaluate('Utils.todayISO()')
+    expect(page.locator('#filterFrom')).to_have_value(today)
+    expect(page.locator('#filterTo')).to_have_value(today)
+    for period in ['pekan', 'bulan', 'tahun', 'semua']:
+        button = page.locator(f'#quickDates [data-period="{period}"]')
+        button.click()
+        expect(button).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('#exportBtn')).to_be_enabled()
+    page.fill('#filterFrom', today)
+    page.fill('#filterTo', page.evaluate('Utils.addDays(Utils.todayISO(), -1)'))
+    expect(page.locator('#tamuEmpty')).to_contain_text('Rentang tanggal tidak valid')
+    expect(page.locator('#exportBtn')).to_be_disabled()
+    page.click('#resetFilter')
+    expect(page.locator('#exportBtn')).to_be_enabled()
+    page.evaluate("""() => {
+        const list = DB.listTamu;
+        DB.listTamu = () => new Promise(resolve => {
+            window.finishWeek = () => resolve({rows: [], total: 0});
+            DB.listTamu = list;
+        });
+    }""")
+    page.click('[data-period="pekan"]')
+    expect(page.locator('#exportBtn')).to_be_disabled()
+    page.click('[data-period="hari"]')
+    expect(page.locator('#resultCount')).to_have_text(count)
+    page.evaluate('finishWeek()')
+    expect(page.locator('#resultCount')).to_have_text(count)
+    expect(page.locator('#tamuBody tr').first).to_be_visible()
+    page.fill('#tamuSearch', 'Tamu Uji')
+    expect(page.locator('#resultCount')).to_have_text('1 kunjungan')
+    assert page.url.endswith('tamu.html?periode=hari')
+    page.click('#resetFilter')
+
+
 def test_admin(page):
     errors = []
     page.on('pageerror', lambda error: errors.append(error))
@@ -20,6 +97,7 @@ def test_admin(page):
     page.route('https://**/*', lambda route: route.abort())
     page.route('**/js/config.js', lambda route: route.fulfill(
         body='window.APP_CONFIG = {};', content_type='application/javascript'))
+    check_guest_form(page)
     page.goto('/aktivitas.html')
     page.wait_for_url('**/login.html?next=*')
     assert page.evaluate('DB.isDemo')
@@ -27,6 +105,7 @@ def test_admin(page):
     page.click('#loginBtn')
     page.wait_for_url('**/aktivitas.html')
     expect(page.locator('#recordsBody')).to_contain_text('Masuk')
+    check_visit_filters(page)
 
     page.click('a[href="tamu.html"]')
     page.set_viewport_size({'width': 375, 'height': 812})
@@ -124,6 +203,15 @@ def test_admin(page):
     page.goto('/password.html?mode=reset')
     expect(page.locator('#passwordInfo')).to_contain_text('tidak valid')
     expect(page.locator('#passwordForm')).to_be_hidden()
+    page.goto('/dashboard.html')
+    page.click('#logoutBtn')
+    page.wait_for_url('**/login.html*')
+    page.goto('/tamu.html?periode=pekan')
+    page.wait_for_url('**/login.html?next=*')
+    page.click('#demoFill')
+    page.click('#loginBtn')
+    page.wait_for_url('**/tamu.html?periode=pekan')
+    expect(page.locator('[data-period="pekan"]')).to_have_attribute('aria-pressed', 'true')
     assert not errors, errors
 
 

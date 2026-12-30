@@ -538,6 +538,41 @@ body:not(.is-auth-pending) .boot-screen {
   line-height: 1.4;
 }
 
+a.stat-card {
+  color: var(--ink);
+  transition: background-color .16s, border-color .16s;
+}
+
+a.stat-card:hover, a.stat-card:focus-visible {
+  text-decoration: none;
+  border-color: var(--blue);
+  background: #f0f6ff;
+}
+
+a.stat-card .stat-sub {
+  color: var(--blue);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+a.stat-card:first-child {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+a.stat-card:first-child:hover, a.stat-card:first-child:focus-visible {
+  background: var(--blue-hover);
+}
+
+a.stat-card:first-child :is(.stat-label, .stat-sub, .stat-value) {
+  color: var(--on-dark);
+}
+
+a.stat-card:first-child .stat-icon {
+  background: var(--canvas);
+}
+
 .skeleton-card {
   display: grid;
   align-content: center;
@@ -602,6 +637,50 @@ body:not(.is-auth-pending) .boot-screen {
   height: 320px;
   padding: 20px 24px 8px;
 }
+
+.chart-tools, .period-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.chart-tools button[hidden] { display: none; }
+
+.chart-hint {
+  margin: 8px 24px 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+#chartBreakdown {
+  padding: 0 24px;
+  margin: 10px 0 16px;
+  max-height: 22rem;
+  overflow: auto;
+}
+
+#chartBreakdown a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  font-size: 15px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+#chartBreakdown strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+#chartBreakdown a:focus-visible {
+  outline-offset: -2px;
+}
+
+#chartBreakdown a:hover { background: var(--pearl); }
 
 .chart-foot {
   display: flex;
@@ -881,6 +960,18 @@ tr.skeleton-row .skeleton-line {
 /* --------------------------------------------------------------------------
    Filters
    -------------------------------------------------------------------------- */
+
+.period-bar {
+  justify-content: space-between;
+  padding: 20px 24px 0;
+}
+
+#resultCount {
+  color: var(--muted-strong);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 
 .filters {
   display: flex;

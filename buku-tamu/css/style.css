@@ -306,6 +306,15 @@ svg {
   text-decoration: none;
 }
 
+.staff-entry {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--on-dark);
+  font-size: 14px;
+}
+
 .brand-mark {
   width: 36px;
   height: 36px;
@@ -452,7 +461,122 @@ body.public-page {
 }
 
 .form-body {
-  margin-top: 24px;
+  margin-top: 20px;
+}
+
+.form-heading, .origin-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.form-card .form-heading h2 {
+  margin-bottom: 0;
+}
+
+#progressLabel {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--blue);
+  font-variant-numeric: tabular-nums;
+}
+
+#formProgress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 16px;
+  appearance: none;
+  background: var(--hairline);
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+#formProgress::-webkit-progress-bar { background: var(--hairline); }
+#formProgress::-webkit-progress-value {
+  background: var(--blue);
+  border-radius: 6px;
+  transition: width .2s ease;
+}
+#formProgress::-moz-progress-bar { background: var(--blue); }
+
+.visitor-fields {
+  display: grid;
+  grid-template-columns: minmax(190px, 2fr) minmax(0, 3fr);
+  gap: 18px;
+  margin-bottom: 8px;
+}
+
+.visitor-fields .field {
+  min-width: 0;
+  margin: 0;
+}
+
+.origin-heading {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.origin-heading .req {
+  color: var(--red);
+}
+
+.individual {
+  display: inline-flex;
+  min-height: 44px;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 400;
+}
+
+.individual input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+
+.input[readonly] {
+  color: var(--blue);
+  background: #f0f6fc;
+}
+
+.quick-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#purposeOptions {
+  margin: 12px 0 22px;
+}
+
+.quick-options button {
+  padding: 6px 14px;
+  min-height: 44px;
+  color: var(--ink-80);
+  background: var(--canvas);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+
+.quick-options button:hover, .individual:hover {
+  color: var(--blue);
+  border-color: var(--blue);
+}
+
+.quick-options button[aria-pressed="true"] {
+  color: var(--blue-hover);
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+  background: #edf5ff;
 }
 
 .field {
@@ -667,7 +791,72 @@ body.public-page {
 .public-aside {
   display: grid;
   gap: 20px;
+  align-items: start;
 }
+
+.today-hours {
+  display: grid;
+  gap: 4px;
+  font-size: 15px;
+}
+
+.today-hours strong {
+  font-size: clamp(22px, 2vw, 28px);
+  color: var(--blue);
+  font-variant-numeric: tabular-nums;
+}
+
+.today-hours small {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.info-details {
+  border-top: 1px solid var(--hairline);
+  margin-top: 16px;
+  padding-top: 6px;
+}
+
+.public-aside summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.public-aside summary::-webkit-details-marker { display: none; }
+.public-aside summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border: solid var(--blue);
+  border-width: 0 2px 2px 0;
+  margin: 0 6px 4px auto;
+  transform: rotate(45deg);
+  transition: transform .15s;
+}
+
+.public-aside details[open] > summary::after { transform: rotate(225deg); }
+.visit-guide:not([open]) summary { margin: 0; }
+.public-aside summary:hover { color: var(--blue); }
+.public-aside summary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.map-link, .info-details summary {
+  display: flex;
+  align-items: center;
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+}
+
+.map-link { text-decoration: underline; text-underline-offset: 3px; }
+.schedule-list .current-day :is(dt, dd) { color: var(--blue-hover); font-weight: 600; }
 
 .info-card {
   padding: 24px;

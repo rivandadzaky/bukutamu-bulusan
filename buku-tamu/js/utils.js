@@ -21,7 +21,7 @@
   }
 
   function todayISO() {
-    return isoDate(new Date());
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(new Date());
   }
 
   function addDays(iso, days) {

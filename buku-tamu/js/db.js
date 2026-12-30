@@ -114,8 +114,7 @@
     const random = makeRandom(20261112);
     const pick = (list) => list[Math.floor(random() * list.length)];
     const rows = [];
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const today = U.parseISO(U.todayISO());
     let counter = 0;
 
     for (let back = 0; back < 400; back += 1) {

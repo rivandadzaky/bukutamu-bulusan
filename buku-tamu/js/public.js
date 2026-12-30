@@ -16,10 +16,25 @@
     const successMeta = document.getElementById('successMeta');
     const successDetails = document.getElementById('successDetails');
     const again = document.getElementById('fillAgain');
+    const organization = form.elements.asal_instansi;
+    const individual = document.getElementById('individual');
+    const purpose = form.elements.tujuan;
+    const choices = document.querySelectorAll('#purposeOptions button');
+    const progress = document.getElementById('formProgress');
+    const progressLabel = document.getElementById('progressLabel');
     const today = U.todayISO();
+    let savedOrganization = '';
 
     dateInput.value = today;
     dateInput.max = today;
+
+    const weekday = U.parseISO(today).getDay();
+    const schedule = document.querySelectorAll('.schedule-list > div');
+    const dayRow = schedule[weekday === 0 ? 3 : weekday <= 4 ? 0 : weekday - 4];
+    dayRow.classList.add('current-day');
+    document.getElementById('scheduleDay').textContent = 'Hari ini, ' + U.DAYS[weekday];
+    const hours = dayRow.querySelector('dd').textContent;
+    document.getElementById('scheduleHours').textContent = weekday ? hours + ' WIB' : hours;
 
     if (DB.isDemo) {
       document.querySelectorAll('[data-demo-note]').forEach((el) => { el.hidden = false; });
@@ -47,6 +62,7 @@
       },
       tanggal: (v) => {
         if (!v) return 'Tanggal kunjungan wajib diisi.';
+        if (v > today) return 'Pilih hari ini atau tanggal sebelumnya.';
         if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(U.parseISO(v).getTime())) {
           return 'Format tanggal tidak valid.';
         }
@@ -61,10 +77,40 @@
       return !message;
     }
 
-    ['nama', 'asal_instansi', 'tujuan', 'tanggal'].forEach((name) => {
+    const fields = ['tanggal', 'nama', 'asal_instansi', 'tujuan'];
+    function updateProgress() {
+      const count = fields.filter(name => !rules[name](form.elements[name].value)).length;
+      if (progress.value !== count || !progressLabel.textContent) {
+        progress.value = count;
+        progressLabel.textContent = count === fields.length ? 'Data lengkap' : count + ' dari 4 lengkap';
+      }
+      choices.forEach(button => {
+        button.setAttribute('aria-pressed', String(purpose.value.trim() === button.textContent));
+      });
+    }
+
+    individual.addEventListener('change', () => {
+      if (individual.checked) savedOrganization = organization.value;
+      organization.value = individual.checked ? 'Perorangan' : savedOrganization;
+      organization.readOnly = individual.checked;
+      U.setFieldError(form, 'asal_instansi', '');
+      updateProgress();
+      if (!individual.checked) organization.focus();
+    });
+
+    choices.forEach(button => button.addEventListener('click', () => {
+      purpose.value = button.getAttribute('aria-pressed') === 'true' ? '' : button.textContent;
+      U.setFieldError(form, 'tujuan', '');
+      updateProgress();
+    }));
+
+    updateProgress();
+    window.addEventListener('pageshow', updateProgress);
+    fields.forEach((name) => {
       const input = form.elements[name];
       input.addEventListener('blur', () => validateField(name));
       input.addEventListener('input', () => {
+        updateProgress();
         if (input.classList.contains('is-invalid')) validateField(name);
       });
     });
@@ -73,7 +119,7 @@
       event.preventDefault();
       U.clearFieldErrors(form);
 
-      const fields = ['tanggal', 'nama', 'asal_instansi', 'tujuan'];
+      if (submit.disabled) return;
       const valid = fields.map(validateField).every(Boolean);
       if (!valid) {
         const firstInvalid = form.querySelector('.is-invalid');
@@ -117,6 +163,11 @@
         form.reset();
         U.clearFieldErrors(form);
         dateInput.value = today;
+        organization.readOnly = false;
+        savedOrganization = '';
+        updateProgress();
+        successDetails.replaceChildren();
+        successName.textContent = '';
         successPanel.hidden = true;
         formCard.querySelector('.form-body').hidden = false;
         formCard.querySelector('.card-head').hidden = false;
