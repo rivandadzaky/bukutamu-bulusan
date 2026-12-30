@@ -130,7 +130,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          animation: { duration: 500 },
+          animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 300 },
           plugins: {
             legend: { display: false },
             tooltip: {
@@ -186,10 +186,10 @@
       tbody.innerHTML = rows.map((row, index) => `
         <tr>
           <td class="col-no">${index + 1}</td>
-          <td><span class="cell-strong">${U.escapeHtml(row.nama)}</span></td>
-          <td>${U.escapeHtml(row.asal_instansi)}</td>
-          <td class="col-tujuan">${U.escapeHtml(row.tujuan)}</td>
-          <td class="col-date"><span>${U.formatDate(row.tanggal)}</span><small>${U.formatDateTime(row.created_at).split(' · ')[1] || ''}</small></td>
+          <td data-label="Nama"><span class="cell-strong">${U.escapeHtml(row.nama)}</span></td>
+          <td data-label="Asal instansi">${U.escapeHtml(row.asal_instansi)}</td>
+          <td data-label="Tujuan" class="col-tujuan">${U.escapeHtml(row.tujuan)}</td>
+          <td data-label="Kunjungan" class="col-date"><span>${U.formatDate(row.tanggal)}</span><small>${U.formatDateTime(row.created_at).split(' · ')[1] || ''}</small></td>
         </tr>`).join('');
     } catch (err) {
       tbody.innerHTML = '';

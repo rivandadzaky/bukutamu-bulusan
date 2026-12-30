@@ -46,7 +46,7 @@
     margin-left: 0;
   }
 
-  .menu-toggle {
+  .sidebar-close, .menu-toggle {
     display: grid;
   }
 
@@ -78,12 +78,12 @@
     align-items: stretch;
   }
 
-  .public-aside .note-card {
+  .public-aside .info-card:last-child {
     grid-column: 1 / -1;
   }
 
   .hero {
-    padding: 64px 0 56px;
+    padding: 28px 0;
   }
 
   .stat-grid,
@@ -110,13 +110,8 @@
     width: min(1160px, calc(100% - 40px));
   }
 
-  .hero {
-    padding: 56px 0 48px;
-  }
-
   .public-layout {
-    padding-top: 48px;
-    padding-bottom: 72px;
+    padding-top: 24px;
   }
 
   .admin-topbar {
@@ -170,11 +165,16 @@
   }
 
   .hero {
-    padding: 48px 0 40px;
+    padding: 24px 0;
+  }
+
+  .hero-inner {
+    flex-direction: column;
+    gap: 12px;
   }
 
   .hero h1 {
-    margin: 14px 0 16px;
+    margin-bottom: 8px;
     font-size: 34px;
   }
 
@@ -182,23 +182,19 @@
     font-size: 17px;
   }
 
-  .eyebrow {
-    font-size: 11px;
-  }
-
   .hero-meta {
-    margin-top: 22px;
-    gap: 8px;
+    margin-top: 0;
   }
 
   .meta-chip {
-    height: 32px;
-    font-size: 12.5px;
+    height: auto;
+    border: 0;
+    padding: 0;
   }
 
   .public-layout {
-    padding-top: 40px;
-    padding-bottom: 64px;
+    padding-top: 16px;
+    padding-bottom: 32px;
   }
 
   .form-card {
@@ -444,29 +440,16 @@
     display: none;
   }
 
-  .hero {
-    padding: 40px 0 32px;
-  }
-
   .hero h1 {
-    font-size: 28px;
+    font-size: 30px;
   }
 
   .hero-sub {
     font-size: 16px;
   }
 
-  .public-layout {
-    padding-top: 32px;
-    padding-bottom: 56px;
-  }
-
   .public-aside {
     grid-template-columns: 1fr;
-  }
-
-  .public-aside .note-card {
-    grid-column: auto;
   }
 
   .form-card {
@@ -493,8 +476,28 @@
   }
 
   .report-tabs button {
-    height: 34px;
+    padding: 0 5px;
     font-size: 13px;
+  }
+
+  .pagination .page-btn:not(.is-active, .page-nav),
+  .pagination .page-ellipsis {
+    display: none;
+  }
+
+  .report-tabs svg,
+  .topbar-right:has(.demo-chip:not([hidden])) .avatar {
+    display: none;
+  }
+
+  .mini-bar {
+    display: none;
+  }
+
+  #rekapPanel .data-table :is(td, th) {
+    padding: 10px 6px;
+    white-space: normal;
+    letter-spacing: normal;
   }
 
   .pagination {
@@ -524,8 +527,8 @@
   }
 }
 
-/* Tampilkan tindakan pemulihan tanpa menggulir tabel ke samping. */
-@media (max-width: 734px) {
+/* Lebar tabel juga bergantung pada ruang yang dipakai menu admin. */
+@container (max-width: 880px) {
   .records-table,
   .records-table tbody,
   .records-table tr {
@@ -552,6 +555,22 @@
     padding: 5px 0;
     border: 0;
     overflow-wrap: anywhere;
+    white-space: normal;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .records-table tbody td.col-no {
+    display: none;
+  }
+
+  .records-table .col-date small {
+    grid-column: 2;
+    margin-top: 0;
+  }
+
+  .records-table .col-date {
+    row-gap: 0;
   }
 
   .records-table td[data-label]::before {
@@ -559,15 +578,18 @@
     color: var(--muted);
   }
 
-  [data-page="aktivitas"] .table-foot-right {
-    flex-direction: row;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-
+  .records-table tbody td.row-tools,
   .records-table tbody td.restore-action {
     display: flex;
     justify-content: flex-end;
     padding-top: 10px;
+  }
+}
+
+@media (max-width: 734px) {
+  [data-page="aktivitas"] .table-foot-right {
+    flex-direction: row;
+    justify-content: center;
+    flex-wrap: wrap;
   }
 }

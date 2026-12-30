@@ -103,7 +103,7 @@
           <div><span>Asal Instansi</span><strong>${U.escapeHtml(payload.asal_instansi)}</strong></div>
           <div><span>Tujuan</span><strong>${U.escapeHtml(payload.tujuan)}</strong></div>`;
         successPanel.focus?.();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0 });
         U.toast('Terima kasih, data kunjungan Anda sudah tersimpan.', 'success', 'Buku tamu terkirim');
       } catch (err) {
         U.toast(err.message || 'Data gagal disimpan. Silakan coba lagi.', 'error', 'Gagal menyimpan');

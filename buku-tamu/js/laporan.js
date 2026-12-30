@@ -9,7 +9,7 @@
     page: 1,
     pageSize: 15,
     chart: null,
-    loading: false,
+    requestId: 0,
   };
 
   let els = {};
@@ -185,11 +185,11 @@
     els.tbody.innerHTML = pageRows.map((row, index) => `
       <tr>
         <td class="col-no">${start + index + 1}</td>
-        <td class="col-date"><span class="cell-strong">${U.formatDate(row.tanggal)}</span></td>
-        <td><span class="cell-strong">${U.escapeHtml(row.nama)}</span></td>
-        <td>${U.escapeHtml(row.asal_instansi)}</td>
-        <td class="col-tujuan">${U.escapeHtml(row.tujuan)}</td>
-        <td class="col-time">${U.formatDateTime(row.created_at)}</td>
+        <td data-label="Kunjungan" class="col-date"><span class="cell-strong">${U.formatDate(row.tanggal)}</span></td>
+        <td data-label="Nama"><span class="cell-strong">${U.escapeHtml(row.nama)}</span></td>
+        <td data-label="Asal instansi">${U.escapeHtml(row.asal_instansi)}</td>
+        <td data-label="Tujuan" class="col-tujuan">${U.escapeHtml(row.tujuan)}</td>
+        <td data-label="Dicatat" class="col-time">${U.formatDateTime(row.created_at)}</td>
       </tr>`).join('');
 
     if (els.info) els.info.textContent = `Menampilkan ${start + 1}–${Math.min(start + state.pageSize, rows.length)} dari ${U.formatNumber(rows.length)} data`;
@@ -270,6 +270,7 @@
         }],
       },
       options: {
+        animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 300 },
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
@@ -311,9 +312,12 @@
   }
 
   async function generate() {
-    if (state.loading) return;
+    const requestId = ++state.requestId;
     const cfg = currentConfig();
-    state.loading = true;
+    state.rows = [];
+    els.exportBtn.disabled = true;
+    els.pagination.hidden = true;
+    els.rekapPanel.hidden = true;
 
     if (els.title) els.title.textContent = cfg.title;
     if (els.subtitle) els.subtitle.textContent = cfg.subtitle;
@@ -323,8 +327,7 @@
 
     try {
       const rows = await DB.listAll({ from: cfg.from, to: cfg.to, order: 'asc' });
-      state.rows = rows;
-      state.page = 1;
+      if (requestId !== state.requestId) return;
 
       let series = null;
       let monthly = null;
@@ -334,6 +337,9 @@
         monthly = await DB.countByMonth(cfg.year);
       }
 
+      if (requestId !== state.requestId) return;
+      state.rows = rows;
+      state.page = 1;
       renderStats(series, monthly);
       renderTable();
       renderRekap(series, monthly);
@@ -363,6 +369,7 @@
         );
       }
     } catch (err) {
+      if (requestId !== state.requestId) return;
       U.toast(err.message || 'Laporan gagal dimuat.', 'error', 'Gagal memuat laporan');
       if (els.stats) els.stats.innerHTML = '';
       if (els.tbody) els.tbody.innerHTML = '';
@@ -371,7 +378,7 @@
         els.empty.querySelector('p').textContent = err.message || 'Laporan gagal dimuat.';
       }
     } finally {
-      state.loading = false;
+      if (requestId === state.requestId) els.exportBtn.disabled = false;
     }
   }
 
@@ -383,6 +390,7 @@
         const active = button.dataset.mode === mode;
         button.classList.toggle('is-active', active);
         button.setAttribute('aria-selected', String(active));
+        button.tabIndex = active ? 0 : -1;
       });
     }
     if (els.controlHarian) els.controlHarian.hidden = mode !== 'harian';
@@ -433,6 +441,23 @@
     }
 
     if (els.tabs) {
+      const tabs = Array.from(els.tabs.querySelectorAll('[data-mode]'));
+      tabs.forEach(tab => { tab.tabIndex = tab.dataset.mode === state.mode ? 0 : -1; });
+      els.tabs.addEventListener('keydown', event => {
+        const index = tabs.indexOf(event.target);
+        if (index < 0) return;
+        const positions = {
+          ArrowLeft: (index + tabs.length - 1) % tabs.length,
+          ArrowRight: (index + 1) % tabs.length,
+          Home: 0,
+          End: tabs.length - 1,
+        };
+        const tab = tabs[positions[event.key]];
+        if (!tab) return;
+        event.preventDefault();
+        tab.focus();
+        switchMode(tab.dataset.mode);
+      });
       els.tabs.addEventListener('click', (event) => {
         const button = event.target.closest('[data-mode]');
         if (button) switchMode(button.dataset.mode);

@@ -72,21 +72,47 @@
       nav.append(link);
     }
 
+    const narrow = matchMedia('(max-width: 1068px)');
+    const main = document.querySelector('.admin-main');
+    const dismiss = document.createElement('button');
+    dismiss.className = 'sidebar-close';
+    dismiss.type = 'button';
+    dismiss.setAttribute('aria-label', 'Tutup menu');
+    dismiss.innerHTML = U.icon('x');
+    sidebar.querySelector('.sidebar-brand').append(dismiss);
+    toggle.setAttribute('aria-controls', sidebar.id);
+
     const open = () => {
+      sidebar.inert = false;
       sidebar.classList.add('is-open');
+      sidebar.addEventListener('keydown', U.cycleFocus);
+      toggle.setAttribute('aria-expanded', 'true');
+      main.inert = true;
       if (backdrop) backdrop.classList.add('is-visible');
       document.body.style.overflow = 'hidden';
+      dismiss.focus();
     };
     const close = () => {
+      const wasOpen = sidebar.classList.contains('is-open');
       sidebar.classList.remove('is-open');
+      sidebar.removeEventListener('keydown', U.cycleFocus);
+      sidebar.inert = narrow.matches;
+      main.inert = false;
+      toggle.setAttribute('aria-expanded', 'false');
       if (backdrop) backdrop.classList.remove('is-visible');
-      document.body.style.overflow = '';
+      if (wasOpen) {
+        document.body.style.overflow = '';
+        if (narrow.matches) toggle.focus();
+      }
     };
 
+    close();
+    narrow.addEventListener('change', close);
+    dismiss.addEventListener('click', close);
     toggle.addEventListener('click', open);
     if (backdrop) backdrop.addEventListener('click', close);
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') close();
+      if (e.key === 'Escape' && sidebar.classList.contains('is-open')) close();
     });
     sidebar.querySelectorAll('a').forEach((link) => link.addEventListener('click', close));
   }
@@ -102,7 +128,7 @@
         location.replace('login.html?logout=1');
       } catch (err) {
         U.setButtonLoading(button, false);
-        U.toast(err.message || 'Gagal logout.', 'error', 'Logout gagal');
+        U.toast(err.message || 'Silakan coba lagi.', 'error', 'Gagal keluar');
       }
     });
   }

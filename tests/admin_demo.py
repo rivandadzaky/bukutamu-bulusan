@@ -29,6 +29,25 @@ def test_admin(page):
     expect(page.locator('#recordsBody')).to_contain_text('Masuk')
 
     page.click('a[href="tamu.html"]')
+    page.set_viewport_size({'width': 375, 'height': 812})
+    expect(page.locator('#sidebar')).to_have_js_property('inert', True)
+    page.click('#menuToggle')
+    expect(page.locator('.sidebar-close')).to_be_focused()
+    page.keyboard.press('Shift+Tab')
+    expect(page.locator('#logoutBtn')).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(page.locator('#menuToggle')).to_be_focused()
+    assert page.locator('#tamuTableWrap').evaluate('el => el.scrollWidth <= el.clientWidth')
+    edit = page.locator('[data-action="edit"]').first
+    edit.click()
+    page.keyboard.press('Shift+Tab')
+    expect(page.locator('#editSave')).to_be_focused()
+    page.keyboard.press('Tab')
+    expect(page.locator('#editClose')).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(edit).to_be_focused()
+    page.set_viewport_size({'width': 1280, 'height': 800})
+    expect(page.locator('#sidebar')).to_have_js_property('inert', False)
     page.locator('[data-action="edit"]').first.click()
     page.fill('#editNama', 'Uji Pemulihan')
     page.click('#editSave')
@@ -77,6 +96,22 @@ def test_admin(page):
     page.fill('#loginPassword', 'DemoTest2026')
     page.click('#loginBtn')
     page.wait_for_url('**/dashboard.html')
+    page.click('a[href="laporan.html"]')
+    expect(page.locator('#reportTitle')).to_have_text('Laporan Harian')
+    page.evaluate("""() => {
+        const list = DB.listAll;
+        DB.listAll = options => new Promise(resolve => {
+            window.finishMonthly = () => resolve([]);
+            DB.listAll = list;
+        });
+    }""")
+    page.locator('[data-mode="harian"]').press('ArrowRight')
+    expect(page.locator('#exportReport')).to_be_disabled()
+    page.locator('[data-mode="bulanan"]').press('ArrowRight')
+    expect(page.locator('#rekapBody tr')).to_have_count(12)
+    page.evaluate('finishMonthly()')
+    expect(page.locator('#reportTitle')).to_have_text('Laporan Tahunan')
+    expect(page.locator('#reportBody tr').first).to_be_visible()
     page.click('#logoutBtn')
     page.click('a[href*="mode=lupa"]')
     page.fill('#resetEmail', 'admin@puskesmas.test')

@@ -148,6 +148,10 @@
     const box = form.querySelector(`[data-error-for="${name}"]`);
     const input = form.elements[name];
     if (box) {
+      if (input) {
+        box.id = input.id + 'Error';
+        input.setAttribute('aria-describedby', box.id);
+      }
       box.textContent = message || '';
       box.classList.toggle('is-visible', !!message);
     }
@@ -166,6 +170,19 @@
       el.classList.remove('is-invalid');
       el.removeAttribute('aria-invalid');
     });
+  }
+
+  function cycleFocus(event) {
+    if (event.key !== 'Tab') return;
+    const items = Array.from(event.currentTarget.querySelectorAll('a[href], button, input, select, textarea'))
+      .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
   }
 
   function icon(name, size = 20) {
@@ -226,6 +243,7 @@
     setButtonLoading,
     setFieldError,
     clearFieldErrors,
+    cycleFocus,
     icon,
   };
 })();

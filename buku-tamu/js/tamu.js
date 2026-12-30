@@ -45,8 +45,14 @@
     };
   }
 
+  let previousFocus;
+
   function openModal(modal) {
     if (!modal) return;
+    previousFocus = document.activeElement;
+    document.querySelector('.admin-shell').inert = true;
+    modal.addEventListener('keydown', U.cycleFocus);
+    modal.inert = false;
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
     // Paksa reflow agar transisi CSS tetap berjalan tanpa requestAnimationFrame.
@@ -58,9 +64,15 @@
 
   function closeModal(modal) {
     if (!modal) return;
+    modal.removeEventListener('keydown', U.cycleFocus);
+    modal.inert = true;
     modal.classList.remove('is-open');
     document.body.style.overflow = '';
-    setTimeout(() => { modal.hidden = true; }, 180);
+    document.querySelector('.admin-shell').inert = false;
+    previousFocus?.focus();
+    setTimeout(() => {
+      if (!modal.classList.contains('is-open')) modal.hidden = true;
+    }, 180);
   }
 
   function showTableLoading() {
@@ -96,15 +108,15 @@
       return `
         <tr>
           <td class="col-no">${no}</td>
-          <td class="col-date">
+          <td class="col-date" data-label="Kunjungan">
             <span class="cell-strong">${U.formatDate(row.tanggal)}</span>
             <small>${U.DAYS[U.parseISO(row.tanggal).getDay()]}</small>
           </td>
-          <td><span class="cell-strong">${U.escapeHtml(row.nama)}</span></td>
-          <td>${U.escapeHtml(row.asal_instansi)}</td>
-          <td class="col-tujuan">${U.escapeHtml(row.tujuan)}</td>
-          <td class="col-time"><span>${U.formatDateTime(row.created_at)}</span></td>
-          <td>
+          <td data-label="Nama"><span class="cell-strong">${U.escapeHtml(row.nama)}</span></td>
+          <td data-label="Asal instansi">${U.escapeHtml(row.asal_instansi)}</td>
+          <td class="col-tujuan" data-label="Tujuan">${U.escapeHtml(row.tujuan)}</td>
+          <td class="col-time" data-label="Dicatat"><span>${U.formatDateTime(row.created_at)}</span></td>
+          <td class="row-tools">
             <div class="row-actions">
               <button type="button" class="icon-btn" data-action="edit" data-id="${row.id}" title="Edit data" aria-label="Edit data ${U.escapeHtml(row.nama)}">${U.icon('edit', 17)}</button>
               <button type="button" class="icon-btn icon-btn-danger" data-action="delete" data-id="${row.id}" title="Hapus data" aria-label="Hapus data ${U.escapeHtml(row.nama)}">${U.icon('trash', 17)}</button>
@@ -284,7 +296,7 @@
         if (!page || page === state.page || page < 1 || page > totalPages) return;
         state.page = page;
         loadData();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0 });
       });
     }
   }
